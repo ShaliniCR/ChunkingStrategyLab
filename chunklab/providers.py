@@ -338,10 +338,20 @@ class AnthropicChat(ChatModel):
 
         self.client = anthropic.Anthropic(api_key=_need_key("ANTHROPIC_API_KEY", "Anthropic"))
 
+    # Current Claude models reject non-default temperature/top_p/top_k (400) and
+    # SDK 2.x no longer accepts them, so `temperature` is not sent. Effort is the
+    # control instead: "low" keeps these short extraction tasks cheap and steady.
+    effort = "low"
+
     def _complete(self, prompt):
         resp = _retry(lambda: self.client.messages.create(
-            model=self.model, max_tokens=self.max_tokens, temperature=self.temperature,
+            model=self.model, max_tokens=self.max_tokens,
+            output_config={"effort": self.effort},
             messages=[{"role": "user", "content": prompt}]))
+        if resp.stop_reason == "refusal":
+            raise ProviderError(f"Anthropic model {self.model} declined the request.")
+        if resp.stop_reason == "max_tokens":
+            raise ProviderError(f"Anthropic output hit max_tokens ({self.max_tokens}); raise llm_max_output_tokens.")
         text = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")
         return text, {"prompt_tokens": resp.usage.input_tokens, "completion_tokens": resp.usage.output_tokens}
 

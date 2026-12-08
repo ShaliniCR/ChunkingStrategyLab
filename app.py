@@ -161,7 +161,7 @@ def sidebar() -> None:
         chat_model = st.text_input("Chat model", s.chat_model, help="Leave empty for the provider's default.")
         ollama_url = st.text_input("Ollama URL", s.ollama_url)
         top_k = st.number_input("Top-k (assignment: 3)", 1, 10, s.top_k)
-        temperature = st.number_input("Temperature (assignment: 0)", 0.0, 2.0, float(s.temperature), 0.1)
+        temperature = st.number_input("Temperature (assignment: 0; not sent to Anthropic, which rejects it)", 0.0, 2.0, float(s.temperature), 0.1)
         retrieval_mode = st.selectbox("Retrieval", ["dense", "hybrid"], index=["dense", "hybrid"].index(s.retrieval_mode),
                                       help="hybrid = BM25 + dense with reciprocal rank fusion (stretch goal).")
         llm_prompt = st.selectbox("LLM chunking prompt", ["v2", "v1"], index=["v2", "v1"].index(s.llm_prompt_version),

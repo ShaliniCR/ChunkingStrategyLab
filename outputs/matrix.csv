@@ -1,0 +1,6 @@
+﻿document,Fixed-size,Semantic,Recursive,Structure-based,LLM-based,Winner,hits: Fixed-size,hits: Semantic,hits: Recursive,hits: Structure-based,hits: LLM-based
+D1,19,23,23,25,23,Structure-based,3,5,4,5,4
+D2,18,18,16,20,14,Structure-based,3,4,4,5,1
+D3,25,25,25,25,25,"Fixed-size (tie on score with Recursive, Structure-based, Semantic, LLM-based)",5,5,5,5,4
+D4,17,23,21,23,23,"Structure-based (tie on score with Semantic, LLM-based)",5,5,5,5,5
+D5,15,19,11,21,17,Structure-based,2,5,2,5,2

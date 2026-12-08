@@ -46,7 +46,7 @@ DEFAULT_MODELS = {
     "chat": {
         "ollama": "qwen2.5:3b",
         "openai": "gpt-4o-mini",
-        "gemini": "gemini-2.5-flash",
+        "gemini": "gemini-3.5-flash-lite",
         "anthropic": "claude-haiku-5-5",
         "extractive": "extractive-baseline",
     },

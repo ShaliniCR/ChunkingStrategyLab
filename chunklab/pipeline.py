@@ -173,9 +173,11 @@ class Lab:
 
     # ---------------------------------------------------------------- chunking
     def _chunk_key(self, doc: ParsedDoc, strategy: str) -> str:
-        prompt = ck.LLM_PROMPTS[self.settings.llm_prompt_version] if strategy == "llm" else ""
+        # For LLM chunking the key also covers the output checks, so a chunk set
+        # accepted under weaker checks is rebuilt instead of reused.
+        llm = (ck.LLM_PROMPTS[self.settings.llm_prompt_version], ck.MIN_NUMBER_COVERAGE, ck.LLM_ATTEMPTS)             if strategy == "llm" else ("",)
         return make_key(doc.sha256, strategy, json.dumps(self.settings.strategy_params(strategy), sort_keys=True),
-                        prompt, "v3")[:16]
+                        *llm, "v3")[:16]
 
     def _chunk_path(self, doc: ParsedDoc, strategy: str) -> Path:
         return self.ws / "chunks" / f"{doc.doc_id.lower()}_{strategy}_{self._chunk_key(doc, strategy)}.json"

@@ -133,3 +133,38 @@ def test_collection_name_and_tokenize():
     assert collection_name("D2", "semantic") == "d2_semantic"
     assert tokenize("The cap is $35,000 (not 30,000).") == ["the", "cap", "is", "35000", "not", "30000"]
     assert BM25(["a b", "c"]).scores("a").tolist()[1] == 0
+
+
+def _fake_anthropic(stop_reason="end_turn"):
+    from types import SimpleNamespace as NS
+    from chunklab.providers import AnthropicChat
+
+    calls = []
+
+    class Messages:
+        def create(self, **kw):
+            calls.append(kw)
+            return NS(stop_reason=stop_reason, content=[NS(type="thinking", thinking=""), NS(type="text", text="ok")],
+                      usage=NS(input_tokens=5, output_tokens=2))
+
+    chat = AnthropicChat.__new__(AnthropicChat)
+    chat.model, chat.temperature, chat.max_tokens = "claude-haiku-5-5", 0.0, 100
+    chat.client = NS(messages=Messages())
+    return chat, calls
+
+
+def test_anthropic_request_sends_no_sampling_params():
+    chat, calls = _fake_anthropic()
+    text, usage = chat._complete("hi")
+    assert text == "ok" and usage == {"prompt_tokens": 5, "completion_tokens": 2}
+    assert not {"temperature", "top_p", "top_k"} & set(calls[0])
+    assert calls[0]["output_config"] == {"effort": "low"}
+
+
+@pytest.mark.parametrize("reason", ["refusal", "max_tokens"])
+def test_anthropic_bad_stop_reasons_raise(reason):
+    from chunklab.providers import ProviderError
+
+    chat, _ = _fake_anthropic(reason)
+    with pytest.raises(ProviderError):
+        chat._complete("hi")

@@ -1,0 +1,35 @@
+{
+  "settings": {
+    "embed_provider": "gemini",
+    "embed_model": "gemini-embedding-001",
+    "chat_provider": "gemini",
+    "chat_model": "gemini-3.5-flash-lite",
+    "ollama_url": "http://localhost:11434",
+    "top_k": 3,
+    "temperature": 0.0,
+    "retrieval_mode": "dense",
+    "fixed_size": 400,
+    "fixed_overlap": 80,
+    "semantic_percentile": 90.0,
+    "semantic_max_chars": 1500,
+    "semantic_buffer": 1,
+    "recursive_size": 500,
+    "recursive_overlap": 50,
+    "recursive_separators": [
+      "\n\n",
+      "\n",
+      ". ",
+      " "
+    ],
+    "llm_prompt_version": "v2",
+    "llm_max_output_tokens": 8192
+  },
+  "fingerprint": "83f2059c64",
+  "documents": {
+    "D1": "Doc1_Kestrel_Ridge_Field_Journal.pdf",
+    "D2": "Doc2_Notes_from_the_Roastery.pdf",
+    "D3": "Doc3_Riverbend_Water_Quality_Report_2025.pdf",
+    "D4": "Doc4_Northwind_Travel_Expense_Policy.pdf",
+    "D5": "Doc5_Q3_Offsite_Email_Thread.pdf"
+  }
+}

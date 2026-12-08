@@ -44,12 +44,14 @@ Chunking is the only variable. One `Settings` object (`chunklab/config.py`) serv
 
 | Setting | Value used for the included run |
 |---|---|
-| Embedding model | `nomic-embed-text` via Ollama (`search_document:` / `search_query:` prefixes) |
+| Embedding model | `gemini-embedding-001` via the Gemini API (3,072 dims; task type `RETRIEVAL_DOCUMENT` / `RETRIEVAL_QUERY`) |
 | Vector store | Exact cosine search with NumPy, one collection per chunk set |
 | Top-k | 3 |
-| Chat model | `qwen2.5:3b` via Ollama, temperature 0, seed 0 |
+| Chat model | `gemini-3.5-flash-lite` via the Gemini API, temperature 0 (used both for answers and for LLM-based chunking) |
 | Answer prompt | Assignment 5.2, verbatim (`chunklab/pipeline.py`) |
 | Retrieval | Dense (hybrid BM25 + dense is an optional stretch setting) |
+
+Temperature 0 is the reason the run uses Gemini for chat: with `CHUNKLAB_CHAT_PROVIDER=anthropic`, temperature is not sent: current Claude models reject sampling parameters (anthropic SDK 2.x removed them). Requests use `output_config.effort = "low"` instead, and a refusal or a `max_tokens` cut-off is recorded as an error, not as an answer.
 
 ### Strategy parameters
 
@@ -59,7 +61,7 @@ Chunking is the only variable. One `Settings` object (`chunklab/config.py`) serv
 | Semantic | Sentences (abbreviation-aware; fragments like "6." merged), each embedded with one neighbour on each side; a break where the cosine distance exceeds the 90th percentile; groups over the cap are split at their least-similar boundary | 90th percentile, max 1,500 chars, buffer 1 |
 | Recursive | LangChain `RecursiveCharacterTextSplitter` semantics, re-implemented | 500 chars, overlap 50, separators `\n\n`, `\n`, `. `, ` ` |
 | Structure-based | One chunk per section, starting with a heading breadcrumb (`5. Meals and Per Diem > 5.2 International Meals`); no size cap in the core run. A document without headings becomes one chunk, recorded as is (D1, D2, D5). | — |
-| LLM-based | The document is sent as Markdown (headings marked `#`) with the chunking prompt; JSON reply parsed robustly, with one retry | Prompt v2 (below), 300–600 chars |
+| LLM-based | The document is sent as Markdown (headings marked `#`) with the chunking prompt; JSON reply parsed robustly. Up to 3 attempts: a retry if the reply is not a JSON array, or if the chunks keep under 80% of the document's distinct numbers (content dropped). Retries are counted in the cost log | Prompt v2 (below), 300–600 chars |
 | *Structure + recursive* (stretch) | Split by headings, then split any section over 500 chars recursively, repeating the heading on every piece | 500 / 50 |
 
 ### LLM chunking prompt changes (assignment 5.3 asks to report them)
@@ -71,7 +73,7 @@ Chunking is the only variable. One `Settings` object (`chunklab/config.py`) serv
 3. **Rule 7:** cover every fact; don't summarise lists away (the answer key warns that LLM chunking can drop list items).
 4. **Rule 8:** for conversational text, drop From/Sent/To/Subject header lines and write plain statements naming who decided what and when.
 
-An earlier v2 draft used "5.2 International Meals" as its example heading. The small local model then copied that heading onto every email chunk, so the example was removed. Switch back to v1 in the sidebar or with `--llm-prompt v1`.
+An earlier v2 draft used "5.2 International Meals" as its example heading. The small local model then copied that heading onto every email chunk, so the example was removed. In the Gemini run, `gemini-3.5-flash-lite` first returned only D4's headings with no body text; the number-coverage check now rejects that and retries (D4 took 2 calls). Switch back to v1 in the sidebar or with `--llm-prompt v1`.
 
 ## Cost logging (assignment 5.4)
 

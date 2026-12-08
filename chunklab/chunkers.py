@@ -424,23 +424,52 @@ def numbers_not_in_source(chunks: list[str], source: str) -> list[str]:
     return missing
 
 
+MIN_NUMBER_COVERAGE = 0.8
+LLM_ATTEMPTS = 3
+_JSON_REMINDER = "\n\nReturn ONLY the JSON array of strings, with no other text."
+_COVERAGE_REMINDER = ("\n\nYour previous answer left out most of the document's content (for example "
+                      "chunks containing only headings). Every chunk must contain the body text it "
+                      "covers, and together the chunks must cover every fact and number in the document.")
+
+
+def number_coverage(chunks: list[str], source: str) -> float | None:
+    """Share of the distinct numbers in ``source`` that appear in the chunks.
+    None when the source has too few numbers for the check to mean anything."""
+    def norm(s):
+        return s.replace(",", "").rstrip(".:")
+
+    src = {norm(n) for n in _NUMBER.findall(source)}
+    if len(src) < 5:
+        return None
+    got = {norm(n) for n in _NUMBER.findall(" ".join(chunks))}
+    return len(src & got) / len(src)
+
+
 def llm_chunks(doc: ParsedDoc, complete_fn, prompt_version: str = "v2") -> tuple[list[Chunk], dict]:
-    """``complete_fn(prompt) -> (text, usage)``. Retries once on unparsable output."""
+    """``complete_fn(prompt) -> (text, usage)``. Retries on unparsable output and
+    on output that drops document content (e.g. headings without their text)."""
     prompt = LLM_PROMPTS[prompt_version].replace("{document_text}", doc.markdown)
     usage_total = {"llm_calls": 0, "prompt_tokens": 0, "completion_tokens": 0}
-    last_error = None
-    for attempt in range(2):
-        p = prompt if attempt == 0 else prompt + "\n\nReturn ONLY the JSON array of strings, with no other text."
-        raw, usage = complete_fn(p)
+    last_error, reminder = None, ""
+    for attempt in range(LLM_ATTEMPTS):
+        raw, usage = complete_fn(prompt + reminder)
         usage_total["llm_calls"] += 1
         usage_total["prompt_tokens"] += int(usage.get("prompt_tokens") or 0)
         usage_total["completion_tokens"] += int(usage.get("completion_tokens") or 0)
         try:
             texts = parse_llm_chunks(raw)
-            break
         except LLMChunkingError as exc:
-            last_error = exc
+            last_error, reminder = exc, _JSON_REMINDER
+            continue
+        cov = number_coverage(texts, doc.text)
+        if cov is not None and cov < MIN_NUMBER_COVERAGE:
+            last_error = LLMChunkingError(
+                f"LLM chunks kept only {cov:.0%} of the document's numbers (content was dropped)")
+            reminder = _COVERAGE_REMINDER
+            continue
+        usage_total["number_coverage"] = None if cov is None else round(cov, 3)
+        break
     else:
-        raise LLMChunkingError(f"{last_error} (after 2 attempts)")
+        raise LLMChunkingError(f"{last_error} (after {LLM_ATTEMPTS} attempts)")
     usage_total["numbers_not_in_source"] = numbers_not_in_source(texts, doc.text)
     return _finalise(texts), usage_total

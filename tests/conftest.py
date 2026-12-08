@@ -42,7 +42,7 @@ class FakeChat(ChatModel):
         elif "Split the document below" in prompt:
             doc = prompt.split("Document:", 1)[1]
             paras = [p.strip() for p in doc.split("\n\n") if p.strip() and not p.startswith("#")]
-            reply = json.dumps(paras[:10])
+            reply = json.dumps(paras)
         else:
             reply = "Not found in the retrieved context."
         return reply, {"prompt_tokens": len(prompt) // 4, "completion_tokens": len(reply) // 4}

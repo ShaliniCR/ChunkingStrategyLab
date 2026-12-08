@@ -158,17 +158,17 @@ def test_llm_chunks_retries_once_then_succeeds(docs):
         calls.append(prompt)
         if len(calls) == 1:
             return "Sorry, I cannot.", {"prompt_tokens": 10, "completion_tokens": 3}
-        return json.dumps(["Harbor Point Hotel was chosen."]), {"prompt_tokens": 11, "completion_tokens": 5}
+        return json.dumps([docs["D5"].text]), {"prompt_tokens": 11, "completion_tokens": 5}
 
     chunks, usage = ck.llm_chunks(docs["D5"], complete, "v2")
-    assert [c.text for c in chunks] == ["Harbor Point Hotel was chosen."]
+    assert "".join(c.text for c in chunks).replace(" ", "") .startswith(docs["D5"].text[:50].replace(" ", ""))
     assert usage["llm_calls"] == 2 and usage["prompt_tokens"] == 21 and usage["completion_tokens"] == 8
     assert "Return ONLY the JSON array" in calls[1]
     assert docs["D5"].markdown in calls[0]
 
 
-def test_llm_chunks_gives_up_after_two_failures(docs):
-    with pytest.raises(ck.LLMChunkingError, match="after 2 attempts"):
+def test_llm_chunks_gives_up_after_three_failures(docs):
+    with pytest.raises(ck.LLMChunkingError, match="after 3 attempts"):
         ck.llm_chunks(docs["D1"], lambda p: ("nope", {}), "v1")
 
 
@@ -181,3 +181,31 @@ def test_prompt_v1_is_the_assignment_prompt_verbatim():
 def test_numbers_not_in_source():
     src = "The cap is $35,000 and dates are 25-26 September."
     assert ck.numbers_not_in_source(["cap $35000 on 26-27 September"], src) == ["27"]
+
+
+def test_llm_chunks_rejects_heading_only_output_then_accepts_full(docs):
+    """Regression: a model once returned only D4's headings with no body text."""
+    d4 = docs["D4"]
+    headings_only = json.dumps([f"# Policy\n## {h}" for h in ("1. Purpose", "2.1 Domestic", "2.2 International")])
+    calls = []
+
+    def complete(prompt):
+        calls.append(prompt)
+        out = headings_only if len(calls) == 1 else json.dumps([d4.text])
+        return out, {"prompt_tokens": 1, "completion_tokens": 1}
+
+    chunks, usage = ck.llm_chunks(d4, complete, "v2")
+    assert usage["llm_calls"] == 2 and usage["number_coverage"] >= ck.MIN_NUMBER_COVERAGE
+    assert "left out most of the document" in calls[1]
+
+
+def test_llm_chunks_fails_loudly_when_content_keeps_being_dropped(docs):
+    with pytest.raises(ck.LLMChunkingError, match="kept only"):
+        ck.llm_chunks(docs["D4"], lambda p: (json.dumps(["# Policy\n## 1. Purpose"]), {}), "v2")
+
+
+def test_number_coverage():
+    src = "Caps: 35,000 and 120 and 9,000 and 60 and 14 days."
+    assert ck.number_coverage(["35,000 120 9000 60 14"], src) == 1.0
+    assert ck.number_coverage(["35,000"], src) == 0.2
+    assert ck.number_coverage(["x"], "only 1 and 2") is None
