@@ -1,9 +1,9 @@
-import csv
+﻿import csv
 import json
 
 import pytest
 
-from chunklab.config import SAMPLE_PDF_DIR, STRATEGIES, Settings
+from chunklab.config import GROUND_TRUTH_PATH, SAMPLE_PDF_DIR, STRATEGIES, Settings
 from chunklab.evaluation import (ResultsStore, contains, export_csvs, load_ground_truth, matrix, matrix_rows,
                                  normalise, suggest_scores, ungrounded_numbers)
 from chunklab.pdf_parse import parse_pdf
@@ -146,8 +146,24 @@ def test_ungrounded_numbers():
     assert ungrounded_numbers("Section 2.2 requires a VP.", "a VP", "What does Section 2.2 require?") == []
 
 
+SAMPLE_GT = {"D4-Q1": {
+    "reference": "$110 per day: breakfast $20, lunch $30, dinner $60.",
+    "facts": [{"label": "$110 per day", "answer": ["110"], "chunk": ["daily allowance of $110"]},
+              {"label": "lunch $30", "answer": ["30"], "chunk": ["lunch $30"]},
+              {"label": "dinner $60", "answer": ["60"], "chunk": ["dinner $60"]}],
+    "traps": ["$75", "$15"]}}
+
+needs_gt_file = pytest.mark.skipif(not GROUND_TRUTH_PATH.exists(),
+                                   reason="data/ground_truth.json is local-only (not in the repo)")
+
+
+def test_missing_ground_truth_file_means_manual_scoring(tmp_path):
+    assert load_ground_truth(tmp_path / "absent.json") == {}
+    assert suggest_scores("D4-Q1", "$110", ["x"], {}) == {}
+
+
 def test_suggest_scores_cases():
-    gt = load_ground_truth()
+    gt = SAMPLE_GT
     ctx = ["5.2 International Meals\n\nEmployees receive a daily allowance of $110, allocated as breakfast $20, "
            "lunch $30 and dinner $60."]
     good = suggest_scores("D4-Q1", "$110 per day: breakfast $20, lunch $30, dinner $60.", ctx, gt)
@@ -261,10 +277,12 @@ def test_questions_file_matches_assignment():
     assert all(len(v) == 5 for v in qs.values())
     assert qs["D4"][3]["question"] == "What does Section 2.2 require before international travel can be booked?"
     gt = load_ground_truth()
-    assert sorted(gt) == sorted(q["id"] for v in qs.values() for q in v)
+    if gt:  # local-only file: when present it must cover exactly the 25 questions
+        assert sorted(gt) == sorted(q["id"] for v in qs.values() for q in v)
 
 
 # ------------------------------------------------------- ground truth vs the PDFs
+@needs_gt_file
 @pytest.mark.parametrize("qid", [f"D{d}-Q{q}" for d in range(1, 6) for q in range(1, 6)])
 def test_ground_truth_is_consistent_with_documents(docs, qid):
     """Every required fact can be found in its document (so a retrieval hit is

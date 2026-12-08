@@ -477,6 +477,10 @@ def tab_results(lab: Lab) -> None:
     if auto:
         st.warning(f"{auto} answer(s) still carry automatic suggested scores. Review them in the Compare tab "
                    "(or below) so the submitted scores are your own.")
+    unscored = sum(1 for r in records if not r.get("error") and r.get("total") is None)
+    if unscored:
+        st.warning(f"{unscored} answer(s) have no score yet. Score them in the Compare tab or under "
+                   "'Review scores' below; the matrix only counts scored answers.")
     if errors:
         st.error(f"{errors} answer(s) failed; rerun them from the 'Run all 125' tab.")
     costs = costs_by_key(lab) if fp == current else {}

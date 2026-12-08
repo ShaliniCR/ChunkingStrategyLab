@@ -1,4 +1,4 @@
-# Chunking Strategy Lab
+﻿# Chunking Strategy Lab
 
 A small RAG app that chunks five PDFs five different ways (fixed-size, semantic, recursive, document-structure-based, LLM-based), retrieves with each chunk set side by side, and scores 125 answers (5 documents × 5 questions × 5 strategies) to show which strategy suits which document structure.
 
@@ -12,7 +12,7 @@ cp .env.example .env            # choose providers and add an API key if you use
 
 streamlit run app.py            # the UI
 python run_experiment.py        # or: run all 125 answers headless and write outputs/*.csv
-python -m pytest                # 113 tests, fully offline
+python -m pytest                # fully offline
 ```
 
 **No API key?** Use local models through [Ollama](https://ollama.com):
@@ -89,7 +89,7 @@ Chunk sets, embeddings and LLM outputs are cached in `workspace/`, keyed by docu
 
 The rubric is assignment section 7, with a retrieval hit recorded per answer. The winner per document is the highest total, with ties broken by retrieval hits and then by cost (LLM tokens, then embedding inputs, then seconds).
 
-To make 125 answers practical, every answer gets a **suggested** score from `data/ground_truth.json`, which lists the required facts per question. A suggestion includes:
+Answers are scored by hand in the app. **Optional:** if you place a `data/ground_truth.json` with the required facts per question on your own machine (it is git-ignored and not in this repo), every answer also gets a **suggested** score. A suggestion includes:
 
 - which facts are missing from the answer and from the chunks
 - "trap" values, such as the domestic twin in D4 or a superseded figure
@@ -131,6 +131,6 @@ chunklab/
   runner.py            resumable 125-answer run
 data/pdfs/             the five sample PDFs (unchanged)
 data/questions.json    the 25 evaluation questions
-data/ground_truth.json required facts per question (used for suggested scores)
+data/ground_truth.json optional, local-only, git-ignored: required facts for suggested scores
 tests/                 parser, chunkers, providers, store, pipeline, scoring, runner, UI (AppTest)
 ```

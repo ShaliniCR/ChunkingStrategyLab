@@ -74,7 +74,12 @@ def ungrounded_numbers(answer: str, context: str, question: str = "") -> list[st
 
 
 def load_ground_truth(path: Path = GROUND_TRUTH_PATH) -> dict:
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    """Optional file. Without it, no scores are suggested and every answer is
+    scored by hand in the app (score_source stays empty until scored)."""
+    path = Path(path)
+    if not path.exists():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
     return {k: v for k, v in data.items() if not k.startswith("_")}
 
 
