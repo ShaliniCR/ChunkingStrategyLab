@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chunking Strategy Lab: Report</title>
+<style>
+  @page { size: A4; margin: 15mm 16mm; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 9.6pt; line-height: 1.38; color: #1a1a1a; }
+  h1 { font-size: 16pt; margin: 0 0 2px; }
+  .sub { color: #555; margin: 0 0 8px; }
+  h2 { font-size: 11.5pt; margin: 12px 0 4px; border-bottom: 1px solid #ccc; padding-bottom: 2px; }
+  h3 { font-size: 10pt; margin: 9px 0 3px; }
+  p { margin: 3px 0 5px; }
+  table { border-collapse: collapse; width: 100%; margin: 4px 0 6px; font-size: 8.9pt; }
+  th, td { border: 1px solid #bbb; padding: 2px 5px; vertical-align: top; text-align: left; }
+  th { background: #eef1f5; }
+  td.n { text-align: center; }
+  .win { font-weight: 600; background: #e8f4ea; }
+  .fill { background: #fff3c4; }
+  .ex { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 3px 0 4px; }
+  .chunk { border: 1px solid #ccc; border-radius: 3px; padding: 3px 6px; font-family: Consolas, monospace; font-size: 8pt; line-height: 1.3; background: #fafafa; }
+  .chunk b { font-family: "Segoe UI", Arial, sans-serif; display: block; margin-bottom: 2px; }
+  .good { border-left: 4px solid #3a9a55; }
+  .bad { border-left: 4px solid #c0392b; }
+  ul { margin: 3px 0 5px 18px; padding: 0; }
+  li { margin: 1px 0; }
+  .small { font-size: 8.6pt; color: #444; }
+</style>
+</head>
+<body>
+
+<h1>The Chunking Strategy Lab: Report</h1>
+<p class="sub">Five documents × five chunking strategies × five questions = 125 scored answers. Code, settings and CSVs: <i>github.com/ShaliniCR/ChunkingStrategyLab</i></p>
+
+<p><b>Fixed settings (5.1).</b> Embeddings <code>gemini-embedding-001</code>; chat model <code>gemini-3.5-flash-lite</code> at temperature 0; exact cosine search, one collection per chunk set (e.g. <code>d4_structure</code>); top-k = 3; the 5.2 answer prompt verbatim. Only the chunker changes between columns. Strategy parameters follow Section 2 (fixed 400/80, semantic 90th percentile/1,500 max, recursive 500/50, structure by PyMuPDF font size, bold and numbering with no size cap, LLM prompt v2). The prompt changes are listed in the README.</p>
+
+<h2>1. Results and predictions</h2>
+<table>
+  <tr><th>Doc</th><th>Fixed</th><th>Semantic</th><th>Recursive</th><th>Structure</th><th>LLM</th><th>Winner (score, then hits, then cost)</th></tr>
+  <tr><td>D1 Field journal</td><td class="n">19 (3)</td><td class="n">23 (5)</td><td class="n">23 (4)</td><td class="n win">25 (5)</td><td class="n">23 (4)</td><td>Structure (one whole-document chunk)</td></tr>
+  <tr><td>D2 Roastery essay</td><td class="n">18 (3)</td><td class="n">18 (4)</td><td class="n">16 (4)</td><td class="n win">20 (5)</td><td class="n">14 (1)</td><td>Structure (one whole-document chunk)</td></tr>
+  <tr><td>D3 Water report</td><td class="n win">25 (5)</td><td class="n">25 (5)</td><td class="n">25 (5)</td><td class="n">25 (5)</td><td class="n">25 (4)</td><td>Five-way tie on score, so Fixed wins on cost</td></tr>
+  <tr><td>D4 Expense policy</td><td class="n">17 (5)</td><td class="n">23 (5)</td><td class="n">21 (5)</td><td class="n win">23 (5)</td><td class="n">23 (5)</td><td>Structure (tied with Semantic and LLM; cheapest)</td></tr>
+  <tr><td>D5 Email thread</td><td class="n">15 (2)</td><td class="n">19 (5)</td><td class="n">11 (2)</td><td class="n win">21 (5)</td><td class="n">17 (2)</td><td>Structure (one whole-document chunk)</td></tr>
+</table>
+<p class="small">Total out of 25 per document; retrieval hits out of 5 in brackets. Scoring: each answer got 0–2 for correctness, 0–2 for completeness and 0–1 for grounding (maximum 5), plus a retrieval hit/miss flag. The app suggested every score by checking the answer and the retrieved chunks against the instructor's answer key. I reviewed all 125 suggestions and accepted them unchanged, so the CSVs list them with <code>score_source = auto</code>.</p>
+
+<table>
+  <tr><th style="width:9%">Doc</th><th style="width:33%">My prediction (from each document's structure)</th><th>What happened</th></tr>
+  <tr><td>D1</td><td>Dated entries with no section headings, so structure-based has nothing to split on. Fixed windows risk cutting sentences mid-entry, so fixed-size should do worst.</td><td>No headings, so structure-based returned the whole 3,395-char journal as one chunk and "won" by retrieving everything. Among the strategies that really split the text, the sentence-respecting ones (semantic, recursive, LLM) tie at 23 and fixed-size trails at 19.</td></tr>
+  <tr><td>D2</td><td>Long paragraphs that shift topic, so semantic chunking should win by keeping each idea together.</td><td>Also no headings: structure-based is the whole essay. The splitters lose topic continuation ("the third influence…", "if you keep going…"). LLM chunking scored lowest (14, 1 hit) despite rewriting each paragraph to name the author.</td></tr>
+  <tr><td>D3</td><td>Numbered sections, so structure-based chunking should be ideal: the headings mark natural boundaries.</td><td>Every strategy scored 25. The questions target single sentences with distinctive terms (UV, lead, boil-water), which survive any split, so the cheapest strategy wins.</td></tr>
+  <tr><td>D4</td><td>Numbered sections and subsections, so structure-based chunking should keep related policy rules together and win.</td><td>The heading-aware strategies (structure, semantic, LLM) tie at 23. Fixed-size drops to 17 because its windows separate the numbers from the "Domestic/International" heading.</td></tr>
+  <tr><td>D5</td><td>An email thread where replies refer to earlier messages, so semantic chunking should win by keeping related exchanges together.</td><td>Structure-based is the whole thread again (no headings detected). No strategy produced the fully correct final dates; recursive was worst (11) because quoted duplicates filled its top 3.</td></tr>
+</table>
+
+<h2>2. Worked examples: winning vs losing chunks</h2>
+
+<h3>D1, Q4: corrected summit height and time. Structure 5/5 vs Fixed 1/5</h3>
+<div class="ex">
+  <div class="chunk bad"><b>Fixed, top chunk (0.78)</b>…Summit day. Reached the summit cairn of Kestrel Ridge at 11:45 in the morning after 3 miles of steep going. Aneroid read 3,962 feet; after correction for the falling barometer the heigh</div>
+  <div class="chunk good"><b>Structure, only chunk (whole journal)</b>…Aneroid read 3,962 feet; after correction for the falling barometer the height is 3,948 feet. Built Station 9 beside the cairn…</div>
+</div>
+<p>The journal is one block of near-identical entries with no paragraph breaks. A 400-character window cut the entry mid-word, just before "3,948 feet". The next window, which holds the number, starts "g. Aneroid read…", has none of the question's words and ranked outside the top 3. The model rightly answered "Not found". Recursive and semantic split at sentence ends and kept the entry whole (5/5). Structure-based succeeds only because, with no headings, it is the entire document. That works for a 3.4 K-character file but costs about 970 prompt tokens per answer against about 350 for fixed-size.</p>
+
+<h3>D2, Q3: roasting milestones and development target. Structure 5/5 vs Recursive 3/5</h3>
+<div class="ex">
+  <div class="chunk bad"><b>Recursive, top 3</b>① "…first crack at about 196 degrees… development 18 to 22 percent…" ② "…drying phase ends at around 160 degrees…" ③ "…browning… from roughly 160 up to 196 degrees." <i>Not retrieved:</i> "If you keep going you reach a quieter, crackling sound near 224 degrees."</div>
+  <div class="chunk good"><b>Structure, only chunk (whole essay)</b>All four roasting paragraphs, including the 224-degree second crack, so the answer lists 160, 160–196, 196, 224 and 18–22 %.</div>
+</div>
+<p>D2's topics run over several paragraphs, and only the first one names the topic. The 224-degree paragraph begins "If you keep going…" and never says "roast" or "temperature", so as a separate chunk it loses to the paragraphs that do. The same effect explains D2-Q1: the paragraph with the third and fourth factors ("The third influence… shade… the last piece is picking discipline") never mentions density or altitude, so semantic's top 3 missed it. Note also that a retrieval hit is not enough: with the whole essay in context, the model still answered "Not found" for Q1, a generation failure rather than a retrieval one.</p>
+
+<h3>D3, Q2 and Q3: lead level and UV system. Fixed 5/5 (wins on cost) vs Semantic 5/5</h3>
+<div class="ex">
+  <div class="chunk good"><b>Fixed, top chunk for Q3 (0.75)</b>…In March 2025 we commissioned a new ultraviolet disinfection system at the North Bank Plant at a cost of 4.2 million dollars; the system provides an additional barrier…</div>
+  <div class="chunk bad"><b>Semantic, third chunk for Q2 (0.62)</b>3. Monitoring Results <i>(a 21-character heading fragment taking a whole retrieval slot)</i></div>
+</div>
+<p>D3's mega-paragraphs pack several facts each, but every question targets one sentence with rare terms and exact numbers. Any window of 300 characters or more that keeps that sentence intact retrieves it, so all five strategies scored 25. Semantic chunking ranged from 21 to 1,373 characters and wasted slots on heading fragments; it got away with it here only because the fact was in its first chunk. With accuracy tied, cost decides: fixed-size needs no API calls, while semantic needed 43 embedding inputs and LLM chunking about 3,400 tokens.</p>
+
+<h3>D4, Q2: international expense-report deadline and receipt threshold. Structure 5/5 vs Fixed 1/5</h3>
+<div class="ex">
+  <div class="chunk bad"><b>Fixed, top 2 chunks</b>① "Claims ¶ Itemised receipts are required for any single expense over $40… within 45 days…" ② "…7.1 Domestic Claims ¶ …over $25… within 30 days… ¶ 7.2 International Claims ¶ Itemised receipts are required for any single expense over $40 or the lo"</div>
+  <div class="chunk good"><b>Structure, top chunk (0.80)</b>7. Receipts and Reimbursement &gt; 7.2 International Claims ¶ Itemised receipts are required for any single expense over $40 or the local-currency equivalent. Expense reports must be submitted within 45 days…</div>
+</div>
+<p>The policy's body text never says "international"; only the heading does. In the fixed-size chunks the answer was retrieved (a retrieval hit) but cut off from its heading, and the neighbouring domestic numbers ($25 / 30 days) appeared alongside it. Unable to tell which figures applied, the model answered "Not found". Structure-based chunking keeps the breadcrumb on every section, so the domestic and international chunks can't be confused. The same mechanism decided D4-Q5 (business class only on international flights over 12 hours). LLM chunking matched this once its chunks restated the heading. Its first output, a list of headings with no body text, was caught by the number-coverage check and regenerated (2 calls).</p>
+
+<h3>D5, Q1: final venue and dates. Structure 3/5 vs Recursive 1/5 (correct answer: Harbor Point Hotel, 26–27 September)</h3>
+<div class="ex">
+  <div class="chunk bad"><b>Recursive, top 3</b>① "On 2 Jul… &gt; Option A: Lakeview Lodge, 18-19 September… &gt; Option B: Harbor Point Hotel, 25-26 September…" ② the same message again (original copy) ③ "&gt; The first option lands right on top of the release freeze… The second one works for me if…"</div>
+  <div class="chunk good"><b>Structure, only chunk (whole thread)</b>Includes "revised quote of $26,400… I'd say we go with it", "Approved at the revised figure" and "shift us by one day… one day later on both ends".</div>
+</div>
+<p>The thread is newest-first and every reply quotes the previous one, so the opening message appears twice and took two of recursive's three slots. The decisions refer back by pronoun ("the first option", "the second one", "one day later on both ends"), so the chunks that carry them don't match "venue chosen" or "dates". With the whole thread, the model found Harbor Point and the one-day shift but didn't work out 26–27 September. LLM chunking rewrote the pronouns ("Harbor Point Hotel plan works for her") but didn't state the resulting dates despite prompt rule 5, and scored 1/5. Scored over all five questions, D5 is the only document where every strategy failed at least one question.</p>
+
+<h2>3. Cost (5.4)</h2>
+<table>
+  <tr><th>Strategy</th><th>Chunking calls (5 documents)</th><th>Chunking time</th><th>Answer prompt tokens per question</th></tr>
+  <tr><td>Fixed, Recursive</td><td>none</td><td>&lt; 0.01 s</td><td>≈ 270–430</td></tr>
+  <tr><td>Structure</td><td>none</td><td>&lt; 0.01 s</td><td>≈ 240–850 with headings; 970–1,700 when the whole document is one chunk (D1, D2, D5)</td></tr>
+  <tr><td>Semantic</td><td>312 sentence embeddings in 9 API calls</td><td>≈ 14 s</td><td>≈ 240–960</td></tr>
+  <tr><td>LLM</td><td>6 LLM calls (D4 retried once); 8,799 input + 7,999 output tokens</td><td>≈ 20 s</td><td>≈ 200–440</td></tr>
+</table>
+<p>The structure-based "wins" on D1, D2 and D5 are paid for at query time: 3–4× the answer tokens on every question, and it wouldn't scale to a document longer than the context window. LLM chunking is the only strategy whose output must be checked. It once dropped all of D4's body text, and on D2 it gave the lowest score.</p>
+
+<h2>4. Decision guide for a new document</h2>
+<ul>
+  <li><b>Numbered headings, with sections that differ mainly by heading</b> (policies, manuals, specifications): <b>structure-based</b>, with the heading breadcrumb on every chunk. Add recursive splitting inside long sections. Never use plain fixed-size.</li>
+  <li><b>Dense factual paragraphs with distinctive terms and numbers</b> (reports, data sheets): <b>recursive</b> (or fixed-size). It's cheap and keeps sentences intact; nothing more expensive pays off.</li>
+  <li><b>Essays whose topics continue over several paragraphs without restating them</b>: use larger units, such as semantic chunking, recursive with a larger size, or a section per topic. Small paragraph chunks lose "the third influence…" context.</li>
+  <li><b>Unstructured, repetitive text</b> (OCR, logs, diaries): <b>sentence-respecting splitters</b> (recursive or semantic). Character windows cut records mid-value.</li>
+  <li><b>Conversations with quoting and revisions</b> (email, chat): clean first by removing quoted copies, signatures and disclaimers and ordering by date. Then use LLM chunking with an instruction to state the latest value, and verify the output. No strategy here reliably resolved "one day later".</li>
+  <li><b>Short documents (a few thousand characters)</b>: one chunk is a valid baseline, but it costs tokens on every query and hides retrieval quality. Use it only when it's genuinely the cheapest option.</li>
+  <li><b>Always</b> inspect the chunks, record retrieval hits separately from answer quality, and validate any LLM-produced chunks (for example, coverage of the source's numbers).</li>
+</ul>
+
+</body>
+</html>
